@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Saarrthi. — Custom Software for Indian MSME Businesses</title>
+  
+  <!-- Google Fonts: Newsreader, Hanken Grotesk, IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F5F2EA',
+            surface: '#FBF9F4',
+            ink: '#101714',
+            muted: '#5C655F',
+            hairline: '#D9D4C7',
+            forest: '#0F3D2E',
+            saffron: '#D9822B',
+          },
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Hanken Grotesk', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['IBM Plex Mono', 'monospace'],
+          },
+          borderRadius: {
+            none: '0px',
+            sm: '2px',
+            DEFAULT: '3px',
+            md: '4px',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- React 18 & Babel Standalone -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    :root {
+      --paper: #F5F2EA;
+      --surface: #FBF9F4;
+      --ink: #101714;
+      --muted: #5C655F;
+      --hairline: #D9D4C7;
+      --forest: #0F3D2E;
+      --saffron: #D9822B;
+    }
+
+    html {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 17px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Strict No-Shadow, No-Gradient, Editorial Rules */
+    * {
+      box-shadow: none !important;
+      background-image: none !important;
+    }
+
+    input, select, textarea {
+      font-family: 'Hanken Grotesk', sans-serif;
+      font-size: 16px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--forest);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--paper);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--hairline);
+    }
+  </style>
+</head>
+<body class="bg-paper text-ink selection:bg-forest selection:text-surface">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // =========================================================================
+    // 1. ANALYTICS & EVENT TRACKING (Plausible + LocalStorage Product Demand)
+    // =========================================================================
+    const trackEvent = (eventName, props = {}) => {
+      try {
+        if (typeof window !== 'undefined' && typeof window.plausible === 'function') {
+          window.plausible(eventName, { props });
+        }
+        const storageKey = 'saarrthi_event_log';
+        const existing = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        existing.push({
+          event: eventName,
+          props,
+          ts: new Date().toISOString(),
+        });
+        // Keep last 200 events locally to see which tool gets clicked most
+        localStorage.setItem(storageKey, JSON.stringify(existing.slice(-200)));
+      } catch (e) {
+        // Silent fail if storage is restricted
+      }
+    };
+
+    // =========================================================================
+    // 2. DATA: 5 PROBLEM AREAS, 12 TOOLS & 3 FEATURED BUILDS
+    // =========================================================================
+    const PROBLEM_AREAS = [
+      {
+        id: '01',
+        key: 'leads',
+        title: 'Getting & closing more leads',
+        summary: 'Stop losing client numbers in WhatsApp chats and diaries. Follow up on time and quickly send professional quotations.',
+      },
+      {
+        id: '02',
+        key: 'daily-work',
+        title: 'Running daily operations smoothly',
+        summary: 'Know which order is pending, which truck is loading and which process is stuck without calling five people.',
+      },
+      {
+        id: '03',
+        key: 'repeat-typing',
+        title: 'Automating repetetive manual work',
+        summary: 'Type an information only once. Automate WhatsApp quotations, party ledger entries and dispatch notes.',
+      },
+      {
+        id: '04',
+        key: 'profit-stock',
+        title: 'Tracking your profit & stock 24*7',
+        summary: 'Check real godown stock, mill yield % and daily net profit on your phone instead of waiting for month-end calculations.',
+      },
+      {
+        id: '05',
+        key: 'sharing-status',
+        title: 'Sharing status with staff & buyers',
+        summary: 'Give your staff and clients a simple view-only portal so they check order status themselves instead of calling you.',
+      },
+    ];
+
+    const TOOLS_DATA = [
+      {
+        slug: 'rice-mill-erp',
+        name: 'Rice mill ERP',
+        categoryKey: 'profit-stock',
+        categoryLabel: '04 Seeing your profit and stock clearly',
+        shortDesc: 'Track sale-purchase, quality deductions, milling yield, godown stock and brokerages in one place.',
+        headline: 'Know your exact paddy stock, milling yield and broker dues every evening.',
+        before: [
+          'Purchase slips stay in a register at the gate while sales rates stay on WhatsApp.',
+          'Lab moisture cut and grain cut deductions get missed when making party bills.',
+          'Nobody knows exact bags left in the godown until physical counting happens.',
+        ],
+        after: [
+          'Every paddy inward, lab cut and dispatch updates stock and party balance right away.',
+          'Broker tonnage and commission are calculated on their own at year end.',
+          'Owner sees pending POs, SOs, receivables and payables on one mobile screen.',
+        ],
+        threeThings: [
+          'Logs gate inward weight, moisture cut and party rate in 30 seconds.',
+          'Tracks paddy-to-rice conversion and broken rice stock lot by lot.',
+          'Shows party-wise pending payment and broker volume share clearly.',
+        ],
+        alsoWorksFor: ['Dal and flour mills', 'Cold storage owners', 'Edible oil and spice processors'],
+        uiType: 'rice-mill',
+      },
+      {
+        slug: 'whatsapp-order-drafter',
+        name: 'WhatsApp order drafter',
+        categoryKey: 'repeat-typing',
+        categoryLabel: '03 Stopping repeat typing work',
+        shortDesc: 'Pick buyer, seller, variety, rate and freight terms in a few taps & send a clean WhatsApp quotation.',
+        headline: 'Send clean WhatsApp deal slips in two taps and keep a permanent record.',
+        before: [
+          'Brokers type long WhatsApp messages by hand for every sauda and make rate or brokerage typos.',
+          'Old deals get buried under hundreds of group messages when a dispute happens.',
+          'Staff have to copy the same deal again into an Excel sheet at night.',
+        ],
+        after: [
+          'Tap party name, variety, quintals, rate and conditions to generate a neat slip.',
+          'One tap opens WhatsApp with the full message ready to send to buyer and seller.',
+          'Every deal is saved in a searchable register with date, party and brokerage.',
+        ],
+        threeThings: [
+          'Saves frequent buyers, sellers, varieties and standard trade terms.',
+          'Calculates total value and brokerage automatically without a calculator.',
+          'Exports the full month trade register to Excel in one click.',
+        ],
+        alsoWorksFor: ['Grain and pulse brokers', 'Yarn and cloth commission agents', 'Steel and cement traders'],
+        uiType: 'ordergo',
+      },
+      {
+        slug: 'custom-crm',
+        name: 'Custom CRM',
+        categoryKey: 'leads',
+        categoryLabel: '01 Getting and closing more leads',
+        shortDesc: 'Track every party inquiry, sample dispatch, rate quote and field visit on one simple board.',
+        headline: 'Never forget a party follow-up or a sample sent last week.',
+        before: [
+          'Sales staff write inquiries in personal notebooks or leave them inside WhatsApp chats.',
+          'When a salesperson leaves, all party contacts and rate history go with them.',
+          'Owner has to ask each staff member one by one about pending orders.',
+        ],
+        after: [
+          'All leads sit in clear stages: New, Sample Sent, Rate Quoted, Deal Done.',
+          'One tap on any card opens a phone call or pre-filled WhatsApp follow-up.',
+          'Owner sees daily field visits and pending quotes by state or salesperson.',
+        ],
+        threeThings: [
+          'Shows every party mobile number, city, target item and last remark.',
+          'Alerts staff when a quote or sample has not been followed up in 3 days.',
+          'Works smoothly on mid-range Android phones in the field.',
+        ],
+        alsoWorksFor: ['B2B wholesale distributors', 'Building material dealers', 'Packaging and chemical suppliers'],
+        uiType: 'crm',
+      },
+      {
+        slug: 'lead-management-portal',
+        name: 'Lead management portal',
+        categoryKey: 'leads',
+        categoryLabel: '01 Getting and closing more leads',
+        shortDesc: 'Capture website and IndiaMART inquiries in one place and assign them to staff with next-call dates.',
+        headline: 'Turn incoming phone and website inquiries into confirmed site visits.',
+        before: [
+          'Inquiries from ads, website and referrals arrive in different places and get called late.',
+          'Staff forget the exact date a customer asked to call back.',
+          'No clear count of how many leads came this month and how many converted.',
+        ],
+        after: [
+          'Every new inquiry lands in one shared list with source, budget and assigned staff.',
+          'Today tab shows only the calls and visits scheduled for today.',
+          'Simple top summary shows total pipeline, active follow-ups and closed orders.',
+        ],
+        threeThings: [
+          'Stores client name, phone number, category and last call note cleanly.',
+          'Lets staff change status from New to Visit Pending to Closed in one tap.',
+          'Filters leads by staff member, status or date range without Excel formulas.',
+        ],
+        alsoWorksFor: ['Interior and renovation contractors', 'Solar and machinery dealers', 'Coaching institutes and clinics'],
+        uiType: 'lead-portal',
+      },
+      {
+        slug: 'printing-job-card-tracker',
+        name: 'Printing job-card tracker',
+        categoryKey: 'daily-work',
+        categoryLabel: '02 Running daily work smoothly',
+        shortDesc: 'Track every print order from design approval to plate, press, binding and dispatch on mobile.',
+        headline: 'Know which job is on the machine and which order is late before the client calls.',
+        before: [
+          'Paper job cards get lost on the press floor or stained with ink.',
+          'Clients call ten times asking if their boxes or brochures are ready.',
+          'Overdue jobs get noticed only after the delivery deadline has passed.',
+        ],
+        after: [
+          'Every job has a digital card showing Design, Printing, Finishing or Ready.',
+          'Red alert box highlights overdue jobs right at the top of the phone screen.',
+          'Auto-fills repeat customer details when creating a new job card.',
+        ],
+        threeThings: [
+          'Shows live count of Active, Overdue and Ready for Dispatch jobs.',
+          'Lets press operators update job stage from their own phone in two taps.',
+          'Keeps paper size, quantity and customer history saved for repeat orders.',
+        ],
+        alsoWorksFor: ['Offset and packaging presses', 'Garment stitching workshops', 'Custom furniture and fabrication units'],
+        uiType: 'job-card',
+      },
+      {
+        slug: 'boutique-pnl-tracker',
+        name: 'Boutique P&L tracker',
+        categoryKey: 'profit-stock',
+        categoryLabel: '04 Seeing your profit and stock clearly',
+        shortDesc: 'Track daily stitching income, fabric cost, karigar salaries and shop rent to see real net profit.',
+        headline: 'See what you actually earned this month after fabric, salaries and rent.',
+        before: [
+          'Cash register shows daily collection, but fabric bills and karigar wages are paid separately.',
+          'Owner feels busy all month but does not know real net profit until CA files returns.',
+          'Hard to tell which work earns more: custom stitching or ready suit sales.',
+        ],
+        after: [
+          'One screen shows Gross Profit, Fixed Expenses, Active Salaries and Net Profit.',
+          'Separates stitching margin from direct retail sales margin automatically.',
+          'Daily entry takes under two minutes at shop closing time.',
+        ],
+        threeThings: [
+          'Calculates net profit automatically as you log daily bills and expenses.',
+          'Tracks monthly fixed costs like rent, electricity and staff salaries.',
+          'Compares month-on-month profit so you spot slow weeks early.',
+        ],
+        alsoWorksFor: ['Tailoring and fashion boutiques', 'Salons and clinics', 'Small cafes and cloud kitchens'],
+        uiType: 'boutique-pnl',
+      },
+      {
+        slug: 'retail-catalog-maker',
+        name: 'Retail catalog maker',
+        categoryKey: 'repeat-typing',
+        categoryLabel: '03 Stopping repeat typing work',
+        shortDesc: 'Upload item photos and wholesale rates once to generate a clean PDF catalog for WhatsApp.',
+        headline: 'Make a neat, branded PDF rate list for WhatsApp buyers in five minutes.',
+        before: [
+          'Staff send 40 loose product photos on WhatsApp and type rates separately for every buyer.',
+          'Buyers get confused about item codes, sizes and wholesale prices.',
+          'Updating rates across old PDFs takes a designer two days.',
+        ],
+        after: [
+          'Add items with photo, code and rate, and export a clean grid PDF right away.',
+          'Choose 2, 4 or 6 items per page based on how many products you have.',
+          'Change any price and download a fresh PDF in seconds.',
+        ],
+        threeThings: [
+          'Auto-assigns serial SKU codes to every uploaded product photo.',
+          'Groups items by category with clean cover and index pages.',
+          'Creates light PDFs that open fast on mobile data over WhatsApp.',
+        ],
+        alsoWorksFor: ['Garment and saree wholesalers', 'Hardware and sanitaryware shops', 'Gift and toy distributors'],
+        uiType: 'catalog',
+      },
+      {
+        slug: 'live-trackers-sheets-csv',
+        name: 'Live trackers from Sheets/CSV',
+        categoryKey: 'profit-stock',
+        categoryLabel: '04 Seeing your profit and stock clearly',
+        shortDesc: 'Turn your existing Tally data or excel into an interactive owner dashboard on your phone.',
+        headline: 'Read your Tally and Excel numbers clearly on your phone without pinching and zooming.',
+        before: [
+          'Accountant sends heavy Excel files that are painful to open on a phone screen.',
+          'Owner cannot quickly see city-wise sales, rep performance or slow-moving items.',
+          'Comparing this month against last month requires manual copy-pasting.',
+        ],
+        after: [
+          'Upload a CSV or link your Google Sheet to see total sales, orders and average bill value.',
+          'Filter numbers by city, product category, salesperson or date in one tap.',
+          'Works with the exact Excel format your accountant already uses.',
+        ],
+        threeThings: [
+          'Reads standard Tally, Busy or Excel CSV exports without changing your billing.',
+          'Shows month-over-month sales trend and top-performing regions clearly.',
+          'Highlights overdue party payments and low-margin items automatically.',
+        ],
+        alsoWorksFor: ['FMCG and pharma distributors', 'Multi-branch retail stores', 'Regional sales teams'],
+        uiType: 'live-tracker',
+      },
+      {
+        slug: 'view-only-team-client-portals',
+        name: 'View-only team and client portals',
+        categoryKey: 'sharing-status',
+        categoryLabel: '05 Sharing status with staff and buyers',
+        shortDesc: 'Give buyers and field staff a password-free link to check live dispatch, stock or order status.',
+        headline: 'Stop answering "where is my order" calls all day long.',
+        before: [
+          'Buyers call the owner or dispatch clerk every hour asking for truck number and bill copy.',
+          'Field salesmen call the godown to ask if 200 bags are in stock before taking an order.',
+          'Sharing full Excel sheets leaks confidential purchase rates to everyone.',
+        ],
+        after: [
+          'Each party or salesperson gets a clean link showing only what they need to see.',
+          'Buyers see order status, vehicle number and pending balance on their phone.',
+          'Salesmen see live available stock without seeing purchase cost.',
+        ],
+        threeThings: [
+          'Hides sensitive cost and margin columns while sharing live quantities.',
+          'Updates automatically whenever your office updates the main sheet.',
+          'No app download or complex login required for buyers.',
+        ],
+        alsoWorksFor: ['Transport and logistics agencies', 'Wholesale stockists', 'Job-work factories'],
+        uiType: 'portal',
+      },
+      {
+        slug: 'pitch-deck-generator',
+        name: 'Pitch deck generator',
+        categoryKey: 'repeat-typing',
+        categoryLabel: '03 Stopping repeat typing work',
+        shortDesc: 'Enter client name, terms and rates once to generate a clean multi-page business proposal PDF without canva.',
+        headline: 'Send clean, error-free B2B proposals and rate quotes in two minutes.',
+        before: [
+          'Team edits an old Word or PowerPoint file and accidentally leaves another client name inside.',
+          'Formatting breaks when opened on a buyer phone.',
+          'Senior staff spend hours making quotes for big institutional buyers.',
+        ],
+        after: [
+          'Fill client name, email and selected service terms in a simple form.',
+          'Tool generates a neat, print-ready proposal with your company details.',
+          'Zero formatting mistakes and zero leftover client names.',
+        ],
+        threeThings: [
+          'Uses standard pre-approved clauses for payment, delivery and quality.',
+          'Previews the final document cleanly before you download or share.',
+          'Lets junior staff prepare reliable quotes without waiting for the owner.',
+        ],
+        alsoWorksFor: ['B2B service agencies', 'Industrial equipment suppliers', 'Contract manufacturers'],
+        uiType: 'proposal',
+      },
+      {
+        slug: 'auto-review-generator',
+        name: 'Auto review generator',
+        categoryKey: 'leads',
+        categoryLabel: '01 Getting and closing more leads',
+        shortDesc: 'Help happy walk-in customers post a genuine Google review in 15 seconds via QR code.',
+        headline: 'Get more 5-star Google reviews from happy walk-in customers.',
+        before: [
+          'Happy customers leave your shop and forget to post a Google review.',
+          'Customers want to leave a review but do not know what to write.',
+          'Competitors with more reviews get more map calls in your area.',
+        ],
+        after: [
+          'Customer scans a counter QR, taps what they liked and copies a ready review.',
+          'One tap opens your Google Maps review box directly on their phone.',
+          'Steady flow of real local reviews brings more walk-in inquiries.',
+        ],
+        threeThings: [
+          'Works on any phone browser without installing an app.',
+          'Creates natural, varied review text based on the item or service bought.',
+          'Takes less than 15 seconds at the billing counter.',
+        ],
+        alsoWorksFor: ['Restaurants and sweet shops', 'Clinics, dentists and salons', 'Car workshops and retail showrooms'],
+        uiType: 'review-qr',
+      },
+      {
+        slug: 'alumni-connect-portal',
+        name: 'Alumni connect portal',
+        categoryKey: 'sharing-status',
+        categoryLabel: '05 Sharing status with staff and buyers',
+        shortDesc: 'A searchable member directory by city, batch and work for associations, trade bodies and schools.',
+        headline: 'Keep your trade association or school directory updated and searchable on mobile.',
+        before: [
+          'Member numbers live in outdated PDF books or messy WhatsApp groups.',
+          'Members cannot easily find fellow members in another city or trade.',
+          'Admin has to manually edit lists every time someone changes number or city.',
+        ],
+        after: [
+          'Members add or update their own city, company and contact details in one form.',
+          'Anyone can search members by name, city, batch year or business category.',
+          'One-tap connect links open WhatsApp or LinkedIn directly.',
+        ],
+        threeThings: [
+          'Filters hundreds of members by city, profession or year in real time.',
+          'Includes a self-service form so members keep their own details fresh.',
+          'Clean mobile directory that loads fast on any connection.',
+        ],
+        alsoWorksFor: ['Mandi and trade associations', 'Rotary and Lions clubs', 'Schools and coaching networks'],
+        uiType: 'directory',
+      },
+    ];
+
+    const FEATURED_WORK = [
+      {
+        id: 'work-rice-mill',
+        slug: 'rice-mill-erp',
+        tag: '01 / MILLING & PROCUREMENT OPERATIONS',
+        title: 'ERP for a Karnal rice mill',
+        problem: 'Paddy arrivals, lab moisture cuts, godown stock, payments and broker commissions were tracked across three paper registers, tally and separate Excel sheets.',
+        built: 'A single plant ERP where gate inwards, quality deductions, milling stock, sales orders and brokerages update together.',
+        metric: 'Result: 20 hours saved per week',
+        beforeDetail: 'Gate clerk wrote paddy weight on slips, lab wrote moisture cut on WhatsApp, and accountant calculated, entered everything into Excel two days late. Owners had to walk the godown to know actual stock.',
+        afterDetail: 'Gate inward, lab deduction, pending POs/SOs and brokerages update live. Owner can checks total stock value and party receivables from their phone.',
+        uiType: 'rice-mill',
+      },
+      {
+        id: 'work-b2b-crm',
+        slug: 'custom-crm',
+        tag: '02 / B2B FIELD SALES & DISTRIBUTION',
+        title: 'CRM for a B2B distributor',
+        problem: 'Field salesmen kept dealer inquiries, sample dispatches and pending quotations in personal diaries and scattered WhatsApp chats.',
+        built: 'A mobile-first client tracking tool with one-tap WhatsApp follow-ups, state/rep filters and a daily visit queues.',
+        metric: 'Result: 0 missed client followups',
+        beforeDetail: 'Sales team forgot which mill or dealer asked for a sample last week. Manager spent two hours every evening calling reps for status updates.',
+        afterDetail: 'Every inquiry sits in clear columns from Lead to Meeting Pending to Deal Pending. One tap calls the buyer or sends a rate reminder on WhatsApp.',
+        uiType: 'crm',
+      },
+      {
+        id: 'work-restaurant-wa',
+        slug: 'whatsapp-order-drafter',
+        tag: '03 / Online ORDER DESK',
+        title: 'WhatsApp ordering for a restaurant',
+        problem: 'Phone orders during peak dinner hours led to long calls, wrong items, missed calculations and missed repeat customers.',
+        built: "A fast mobile menu webpage that builds a clean itemized order slip and sends it to the restaurant's WhatsApp in two taps.",
+        metric: 'Result: 90 mins saved daily on phone orders',
+        beforeDetail: 'Counter staff spent 3 minutes per call writing items on paper slips and asking customers to WhatsApp their location pin separately.',
+        afterDetail: 'Customer picks items, enters address once and taps Send on WhatsApp. Kitchen receives a clean, itemized bill slip ready to pack.',
+        uiType: 'restaurant-wa',
+      },
+    ];
+
+    // =========================================================================
+    // 3. CODED HTML/CSS UI ILLUSTRATIONS (NO IMAGES, CRISP EDITORIAL LEDGERS)
+    // =========================================================================
+    const ToolUIPreview = ({ type }) => {
+      // 1. Rice Mill & Order Desk Ledger Screen (Used in Hero & Featured Work 1)
+      if (type === 'rice-mill') {
+        return (
+          <div className="bg-surface border border-hairline rounded p-4 sm:p-5 text-ink">
+            {/* Top Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline">
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-wider text-muted">
+                  RICE MILL ERP
+                </div>
+                <div className="font-serif text-lg font-medium leading-tight mt-0.5">
+                  Daily Stock & Trade Register
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs px-2 py-0.5 border border-hairline bg-paper text-ink">
+                  FY 26-27
+                </span>
+                <span className="font-mono text-xs px-2 py-0.5 bg-forest text-surface">
+                  + NEW ENTRY
+                </span>
+              </div>
+            </div>
+
+            {/* 4 Key Numbers Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+              <div className="py-2.5 pr-3">
+                <div className="font-mono text-[10px] uppercase text-muted">Pending PO</div>
+                <div className="font-mono text-base font-semibold mt-0.5">206.9 MT</div>
+                <div className="font-mono text-[11px] text-muted">Rs 83.87 L</div>
+              </div>
+              <div className="py-2.5 sm:px-3">
+                <div className="font-mono text-[10px] uppercase text-muted">Pending SO</div>
+                <div className="font-mono text-base font-semibold mt-0.5">95.0 MT</div>
+                <div className="font-mono text-[11px] text-muted">Rs 64.35 L</div>
+              </div>
+              <div className="py-2.5 sm:px-3">
+                <div className="font-mono text-[10px] uppercase text-muted">Receivables</div>
+                <div className="font-mono text-base font-semibold text-forest mt-0.5">Rs 46.54 L</div>
+                <div className="font-mono text-[11px] text-muted">12 parties</div>
+              </div>
+              <div className="py-2.5 sm:pl-3">
+                <div className="font-mono text-[10px] uppercase text-muted">Plant Stock</div>
+                <div className="font-mono text-base font-semibold mt-0.5">1,173 MT</div>
+                <div className="font-mono text-[11px] text-saffron">835T Paddy</div>
+              </div>
+            </div>
+
+            {/* Mandi Arrivals & Lab Cut Table */}
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-muted">
+                  TODAY PADDY INWARD & LAB CUT
+                </span>
+                <span className="font-mono text-[11px] text-forest">
+                  3 LOTS VERIFIED
+                </span>
+              </div>
+              <div className="overflow-x-auto border border-hairline">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-paper border-b border-hairline font-mono text-[11px] text-muted">
+                      <th className="py-2 px-2.5 font-medium">PARTY / MANDI</th>
+                      <th className="py-2 px-2.5 font-medium">VARIETY</th>
+                      <th className="py-2 px-2.5 font-medium text-right">NET QTL</th>
+                      <th className="py-2 px-2.5 font-medium text-right">CUT %</th>
+                      <th className="py-2 px-2.5 font-medium text-right">RATE</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline font-mono text-xs">
+                    <tr>
+                      <td className="py-2 px-2.5 font-sans font-medium text-ink">Taraori Agro Traders</td>
+                      <td className="py-2 px-2.5 text-muted">1121 Paddy</td>
+                      <td className="py-2 px-2.5 text-right">420.50</td>
+                      <td className="py-2 px-2.5 text-right text-forest">0.05%</td>
+                      <td className="py-2 px-2.5 text-right">Rs 4,180</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5 font-sans font-medium text-ink">Chaudhary Balbir Singh</td>
+                      <td className="py-2 px-2.5 text-muted">1718 Steam</td>
+                      <td className="py-2 px-2.5 text-right">315.00</td>
+                      <td className="py-2 px-2.5 text-right text-ink">0.79%</td>
+                      <td className="py-2 px-2.5 text-right">Rs 3,920</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5 font-sans font-medium text-ink">Kisan Krishi Arhatiya</td>
+                      <td className="py-2 px-2.5 text-muted">1509 Sella</td>
+                      <td className="py-2 px-2.5 text-right">280.25</td>
+                      <td className="py-2 px-2.5 text-right text-saffron">3.03%</td>
+                      <td className="py-2 px-2.5 text-right">Rs 3,650</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Broker Summary Footer */}
+            <div className="mt-3 pt-2.5 border-t border-hairline flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted">
+              <span>TOP BROKER: M/S BANSAL GRAIN (184.2 MT)</span>
+              <span className="text-ink font-medium">BROKERAGE DUE: RS 56,764</span>
+            </div>
+          </div>
+        );
+      }
+
+      // 2. B2B Distributor CRM (Featured Work 2 & Custom CRM)
+      if (type === 'crm') {
+        return (
+          <div className="bg-surface border border-hairline rounded p-4 sm:p-5 text-ink">
+            <div className="flex items-center justify-between pb-3 border-b border-hairline">
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-wider text-muted">
+                  CENTRAL New Business CRM
+                </div>
+                <div className="font-serif text-lg font-medium mt-0.5">
+                  Active B2B Pipeline
+                </div>
+              </div>
+              <span className="font-mono text-xs px-2 py-0.5 bg-forest text-surface">
+                + NEW LEAD
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+              {/* Column 1 */}
+              <div className="border border-hairline bg-paper p-3">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-hairline">
+                  <span className="font-mono text-[11px] font-semibold uppercase text-saffron">
+                    01. MEETING PENDING (3)
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  <div className="bg-surface border border-hairline p-2.5">
+                    <div className="font-medium text-sm">Aarti Retailers</div>
+                    <div className="font-mono text-[11px] text-muted mt-0.5">Item: Basmati Rice / Janakpuri</div>
+                    <div className="text-xs text-ink mt-1.5 bg-paper px-2 py-1 border border-hairline">
+                      Next: Send samples by next week
+                    </div>
+                    <div className="flex items-center justify-between mt-2 font-mono text-[11px]">
+                      <span className="text-muted">Rep: Ashok</span>
+                      <span className="text-forest underline">Send WA</span>
+                    </div>
+                  </div>
+                  <div className="bg-surface border border-hairline p-2.5">
+                    <div className="font-medium text-sm">Sharma General Store</div>
+                    <div className="font-mono text-[11px] text-muted mt-0.5">Item: Fortune Oil / Saket</div>
+                    <div className="text-xs text-ink mt-1.5 bg-paper px-2 py-1 border border-hairline">
+                      Next: Confirm MOQ to start
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Column 2 */}
+              <div className="border border-hairline bg-paper p-3">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-hairline">
+                  <span className="font-mono text-[11px] font-semibold uppercase text-forest">
+                    02. DEAL PENDING (3)
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  <div className="bg-surface border border-hairline p-2.5">
+                    <div className="font-medium text-sm">Batra Kirana Mart</div>
+                    <div className="font-mono text-[11px] text-muted mt-0.5">Item: Mustard Seed / GK</div>
+                    <div className="text-xs text-ink mt-1.5 bg-paper px-2 py-1 border border-hairline">
+                      Next: Finalise discount rate
+                    </div>
+                    <div className="flex items-center justify-between mt-2 font-mono text-[11px]">
+                      <span className="text-muted">Rep: Sumit</span>
+                      <span className="text-forest underline">Call Party</span>
+                    </div>
+                  </div>
+                  <div className="bg-surface border border-hairline p-2.5">
+                    <div className="font-medium text-sm">Rajmandir Stores</div>
+                    <div className="font-mono text-[11px] text-muted mt-0.5">Item: Aata Sharbati / Model Town</div>
+                    <div className="text-xs text-ink mt-1.5 bg-paper px-2 py-1 border border-hairline">
+                      Next: Submit documents
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // 3. Restaurant WhatsApp Order Slip (Featured Work 3)
+      if (type === 'restaurant-wa') {
+        return (
+          <div className="bg-surface border border-hairline rounded p-4 sm:p-5 text-ink">
+            <div className="flex items-center justify-between pb-3 border-b border-hairline">
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-wider text-muted">
+                  SGF SHAKTI NAGAR
+                </div>
+                <div className="font-serif text-lg font-medium mt-0.5">
+                  2-Tap WhatsApp Order Summary
+                </div>
+              </div>
+              <span className="font-mono text-xs px-2 py-0.5 border border-forest text-forest">
+                ORDER #408
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
+              {/* Left: Item Selection */}
+              <div className="space-y-2">
+                <div className="font-mono text-[11px] uppercase text-muted">SELECTED ITEMS</div>
+                <div className="border border-hairline divide-y divide-hairline bg-paper text-sm">
+                  <div className="p-2.5 flex justify-between items-center">
+                    <div>
+                      <div className="font-medium">Soya Malai Chaap Roll</div>
+                      <div className="font-mono text-xs text-muted">Rs 160 x 2</div>
+                    </div>
+                    <div className="font-mono font-semibold">Rs 320</div>
+                  </div>
+                  <div className="p-2.5 flex justify-between items-center">
+                    <div>
+                      <div className="font-medium">Paneer Tikka Platter</div>
+                      <div className="font-mono text-xs text-muted">Rs 240 x 1</div>
+                    </div>
+                    <div className="font-mono font-semibold">Rs 240</div>
+                  </div>
+                  <div className="p-2.5 flex justify-between items-center">
+                    <div>
+                      <div className="font-medium">Rumali Roti</div>
+                      <div className="font-mono text-xs text-muted">Rs 20 x 4</div>
+                    </div>
+                    <div className="font-mono font-semibold">Rs 80</div>
+                  </div>
+                  <div className="p-2.5 flex justify-between items-center bg-surface font-mono text-xs font-semibold">
+                    <span>TOTAL PAYABLE (UPI / COD)</span>
+                    <span className="text-forest text-sm">Rs 640</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Ready WhatsApp Slip */}
+              <div className="bg-paper border border-hairline p-3 flex flex-col justify-between">
+                <div>
+                  <div className="font-mono text-[11px] uppercase text-saffron mb-1.5">
+                    READY WHATSAPP MESSAGE
+                  </div>
+                  <div className="font-mono text-xs leading-relaxed text-ink whitespace-pre-line">
+                    {`*NEW ORDER #408*\nName: Rohit Verma\nPhone: 98112-XXXXX\nAddress: Block B-14, Shakti Nagar\n-------------------\n2x Soya Malai Chaap Roll = 320\n1x Paneer Tikka Platter = 240\n4x Rumali Roti = 80\n-------------------\nTotal: Rs 640 (UPI on Delivery)`}
+                  </div>
+                </div>
+                <div className="mt-3 pt-2 border-t border-hairline">
+                  <div className="w-full text-center bg-forest text-surface font-mono text-xs py-2">
+                    SENT TO THE Restaurant
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // 4. OrderGo Trade Slip
+      if (type === 'ordergo') {
+        return (
+          <div className="bg-surface border border-hairline rounded p-4 sm:p-5 text-ink">
+            <div className="flex items-center justify-between pb-3 border-b border-hairline">
+              <div>
+                <div className="font-mono text-[11px] uppercase text-muted">ORDERGO / BROKER TRADE DESK</div>
+                <div className="font-serif text-lg font-medium mt-0.5">Sauda Confirmation Slip</div>
+              </div>
+              <span className="font-mono text-xs px-2 py-0.5 bg-forest text-surface">PURCHASE DEAL</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3 font-mono text-xs">
+              <div className="p-2.5 bg-paper border border-hairline">
+                <div className="text-[10px] text-muted">VARIETY</div>
+                <div className="font-semibold mt-0.5">1121 Sella</div>
+              </div>
+              <div className="p-2.5 bg-paper border border-hairline">
+                <div className="text-[10px] text-muted">QUANTITY</div>
+                <div className="font-semibold mt-0.5">500 Qtl</div>
+              </div>
+              <div className="p-2.5 bg-paper border border-hairline">
+                <div className="text-[10px] text-muted">RATE / QTL</div>
+                <div className="font-semibold mt-0.5">Rs 7,850</div>
+              </div>
+              <div className="p-2.5 bg-paper border border-hairline">
+                <div className="text-[10px] text-muted">BROKERAGE</div>
+                <div className="font-semibold text-saffron mt-0.5">1.0% Buyer</div>
+              </div>
+            </div>
+            <div className="mt-3 p-3 bg-paper border border-hairline font-mono text-xs space-y-1">
+              <div className="flex justify-between"><span className="text-muted">SELLER:</span><span>Shree Balaji Agro Mill, Karnal</span></div>
+              <div className="flex justify-between"><span className="text-muted">BUYER:</span><span>Mahavir Overseas Pvt Ltd, Delhi</span></div>
+              <div className="flex justify-between"><span className="text-muted">TERMS:</span><span>FOR Included / CD 1.5% / No Dana Cut</span></div>
+              <div className="flex justify-between pt-1.5 border-t border-hairline font-semibold">
+                <span>DEAL VALUE:</span><span>Rs 39,25,000</span>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // 5. Lead Portal
+      if (type === 'lead-portal') {
+        return (
+          <div className="bg-surface border border-hairline rounded p-4 sm:p-5 text-ink">
+            <div className="flex items-center justify-between pb-3 border-b border-hairline">
+              <div className="font-serif text-lg font-medium">Verdant Leads / Daily Follow-Up Board</div>
+              <span className="font-mono text-xs text-forest">10 ACTIVE LEADS</span>
+            </div>
+            <div className="grid grid-cols-4 border-b border-hairline divide-x divide-hairline font-mono text-xs py-2.5">
+              <div className="pr-2"><span className="text-muted block text-[10px]">TOTAL</span><span className="font-semibold text-base">10</span></div>
+              <div className="px-2"><span className="text-muted block text-[10px]">NEW</span><span className="font-semibold text-base text-forest">3</span></div>
+              <div className="px-2"><span className="text-muted block text-[10px]">VISIT DUE</span><span className="font-semibold text-base text-saffron">3</span></div>
+              <div className="pl-2"><span className="text-muted block text-[10px]">CLOSED</span><span className="font-semibold text-base">2</span></div>
+            </div>
+            <table className="w-full text-left border-collapse mt-3 font-mono text-xs">
+              <thead>
+                <tr className="border-b border-hairline text-[11px] text-muted">
+                  <th className="py-1.5">CLIENT</th>
+                  <th className="py-1.5">STAGE</th>
+                  <th className="py-1.5">LAST NOTE</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                <tr>
+                  <td className="py-2 font-sans font-medium">Manya (98109-XXXXX)</td>
+                  <td className="py-2 text-saffron">Visit Pending</td>
+                  <td className="py-2 font-sans text-muted">Site visit on 29 Dec</td>
+                </tr>
+                <tr>
+                  <td className="py-2 font-sans font-medium">Amit (98711-XXXXX)</td>
+                  <td className="py-2 text-forest">Quote Sent</td>
+                  <td className="py-2 font-sans text-muted">Quoted Rs 1.80 Lakh</td>
+                </tr>
+                <tr>
+                  <td className="py-2 font-sans font-medium">Harish (99102-XXXXX)</td>
+                  <td className="py-2 text-muted">New Inquiry</td>
+                  <td className="py-2 font-sans text-muted">Call back at 5 PM</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+
+      // 6. Printing Job Card Tracker
+      if (type === 'job-card') {
+        return (
+          <div className="bg-surface border border-hairline rounded p-4 sm:p-5 text-ink">
+            <div className="flex items-center justify-between pb-3 border-b border-hairline">
+              <div className="font-serif text-lg font-medium">Job Card Pro / Press Floor Status</div>
+              <span className="font-mono text-xs text-saffron font-semibold">2 OVERDUE JOBS</span>
+            </div>
+            <div className="grid grid-cols-4 gap-2 mt-3 font-mono text-xs">
+              <div className="p-2 bg-paper border border-hairline"><div className="text-[10px] text-muted">TOTAL</div><div className="text-base font-semibold">12</div></div>
+              <div className="p-2 bg-paper border border-hairline"><div className="text-[10px] text-muted">PRINTING</div><div className="text-base font-semibold">4</div></div>
+              <div className="p-2 bg-paper border border-hairline"><div className="text-[10px] text-muted">READY</div><div className="text-base font-semibold text-forest">3</div></div>
+              <div className="p-2 bg-paper border border-saffron"><div className="text-[10px] text-saffron">OVERDUE</div><div className="text-base font-semibold text-saffron">2</div></div>
+            </div>
+            <div className="mt-3 border border-hairline divide-y divide-hairline font-mono text-xs">
+              <div className="p-2.5 flex justify-between items-center bg-paper">
+                <div><span className="font-semibold">#JC-104</span> <span className="font-sans">Sweet Box 500g (5,000 pcs)</span></div>
+                <span className="text-forest">READY FOR DISPATCH</span>
+              </div>
+              <div className="p-2.5 flex justify-between items-center">
+                <div><span className="font-semibold">#JC-105</span> <span className="font-sans">Pharma Carton (12,000 pcs)</span></div>
+                <span className="text-ink">ON OFFSET PRESS</span>
+              </div>
+              <div className="p-2.5 flex justify-between items-center bg-paper">
+                <div><span className="font-semibold">#JC-101</span> <span className="font-sans">Wedding Cards (800 pcs)</span></div>
+                <span className="text-saffron">OVERDUE BY 1 DAY</span>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // 7. Boutique P&L Tracker
+      if (type === 'boutique-pnl') {
+        return (
+          <div className="bg-surface border border-hairline rounded p-4 sm:p-5 text-ink">
+            <div className="flex items-center justify-between pb-3 border-b border-hairline">
+              <div className="font-serif text-lg font-medium">Riwaaz Boutique / Monthly P&L</div>
+              <span className="font-mono text-xs text-muted">SYNCED LIVE</span>
+            </div>
+            <div className="p-3 bg-paper border border-hairline mt-3 flex items-center justify-between">
+              <div>
+                <div className="font-mono text-[10px] uppercase text-muted">ESTIMATED NET PROFIT</div>
+                <div className="font-mono text-2xl font-semibold text-forest mt-0.5">Rs 1,01,150</div>
+              </div>
+              <div className="text-right font-mono text-xs">
+                <div className="text-muted">GROSS PROFIT: Rs 2,47,450</div>
+                <div className="text-muted mt-0.5">FIXED + SALARIES: Rs 1,46,300</div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mt-3 font-mono text-xs">
+              <div className="p-2.5 border border-hairline">
+                <div className="text-[10px] text-muted">STITCHING PROFIT</div>
+                <div className="text-base font-semibold mt-0.5">Rs 2,23,510</div>
+                <div className="text-[11px] text-muted font-sans">After fabric & karigar cost</div>
+              </div>
+              <div className="p-2.5 border border-hairline">
+                <div className="text-[10px] text-muted">SUIT SALES PROFIT</div>
+                <div className="text-base font-semibold mt-0.5">Rs 23,940</div>
+                <div className="text-[11px] text-muted font-sans">Direct retail margin</div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // 8. Default / Remaining 5 Tools Compact Ledger Illustration
+      const genericMap = {
+        catalog: {
+          header: 'CATALOGFORGE / WHOLESALE PDF RATE LIST',
+          title: 'Festive Kurtis & Suit Sets (48 Items)',
+          rows: [
+            ['SKU-101', 'Cotton Printed Set (M-XXL)', 'Rs 640 / pc'],
+            ['SKU-102', 'Chanderi Embroidered Suit', 'Rs 1,180 / pc'],
+            ['SKU-103', 'Rayon Daily Wear Kurti', 'Rs 390 / pc'],
+          ],
+          footer: 'EXPORTED: 4-COLUMN A4 PDF (1.4 MB FOR WHATSAPP)',
+        },
+        'live-tracker': {
+          header: 'LIVE SALES TRACKER / TALLY CSV SYNC',
+          title: 'Monthly Revenue & Region Breakdown',
+          rows: [
+            ['North Zone (Delhi/NCR)', '184 Bills', 'Rs 4,42,100'],
+            ['Haryana & Punjab', '112 Bills', 'Rs 2,68,900'],
+            ['Rajasthan', '72 Bills', 'Rs 1,24,189'],
+          ],
+          footer: 'TOTAL: RS 8,35,189 / AVG BILL: RS 2,270',
+        },
+        portal: {
+          header: 'PARTY VIEW-ONLY PORTAL / DISPATCH STATUS',
+          title: 'M/s Agarwal Traders — Live Order & Ledger',
+          rows: [
+            ['SO-882 (250 Bags)', 'Truck HR-38-AB-4412', 'IN TRANSIT'],
+            ['SO-890 (100 Bags)', 'Godown Bay 3', 'LOADING'],
+            ['Pending Ledger Due', 'Due on 14 Dec', 'Rs 1,85,000'],
+          ],
+          footer: 'READ-ONLY LINK / PURCHASE RATES HIDDEN',
+        },
+        proposal: {
+          header: 'PROPOSAL GENERATOR / B2B QUOTE',
+          title: 'Annual Supply Rate & Terms Sheet',
+          rows: [
+            ['01. Client Name', 'Global Foods Inc.', 'Verified'],
+            ['02. Payment Terms', '15 Days Credit / RTGS', 'Locked'],
+            ['03. Freight & GST', 'Ex-Works + 5% GST', 'Locked'],
+          ],
+          footer: 'CLEAN PDF GENERATED IN 45 SECONDS',
+        },
+        'review-qr': {
+          header: 'COUNTER QR / GOOGLE REVIEW HELPER',
+          title: 'Customer Scan & 1-Tap Review Flow',
+          rows: [
+            ['Step 1', 'Customer scans counter QR standee', '2 sec'],
+            ['Step 2', 'Taps service quality & item bought', '5 sec'],
+            ['Step 3', 'Copies ready review & posts on Maps', '8 sec'],
+          ],
+          footer: 'AVERAGE TIME AT BILLING COUNTER: 15 SECONDS',
+        },
+        directory: {
+          header: 'MEMBER CONNECT / SEARCHABLE DIRECTORY',
+          title: 'Trade & Alumni Directory (340 Members)',
+          rows: [
+            ['Aditya Bansal', 'New Delhi / Batch 2015', 'Wholesale'],
+            ['Ananya Verma', 'Bengaluru / Batch 2018', 'Retail'],
+            ['Arjun Singhania', 'Ludhiana / Batch 2015', 'Manufacturing'],
+          ],
+          footer: 'FILTER BY CITY, TRADE OR YEAR ON MOBILE',
+        },
+      };
+
+      const item = genericMap[type] || genericMap.catalog;
+      return (
+        <div className="bg-surface border border-hairline rounded p-4 sm:p-5 text-ink">
+          <div className="pb-3 border-b border-hairline">
+            <div className="font-mono text-[11px] uppercase text-muted">{item.header}</div>
+            <div className="font-serif text-lg font-medium mt-0.5">{item.title}</div>
+          </div>
+          <div className="mt-3 border border-hairline divide-y divide-hairline font-mono text-xs">
+            {item.rows.map((r, i) => (
+              <div key={i} className="p-2.5 flex items-center justify-between gap-2 bg-paper">
+                <span className="font-semibold text-ink">{r[0]}</span>
+                <span className="font-sans text-muted">{r[1]}</span>
+                <span className="text-forest font-semibold">{r[2]}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 pt-2 border-t border-hairline font-mono text-[11px] text-muted">
+            {item.footer}
+          </div>
+        </div>
+      );
+    };
+
+    // =========================================================================
+    // 4. REUSABLE ENQUIRY FORM (USED ON HOME, SOLUTION DETAIL & ABOUT)
+    // =========================================================================
+    const EnquiryForm = ({ dark = false, defaultTool = '', title = "Tell us what is eating your team's time." }) => {
+      const [name, setName] = useState('');
+      const [bizType, setBizType] = useState('Trader / Wholesaler');
+      const [phone, setPhone] = useState('');
+      const [message, setMessage] = useState(
+        defaultTool ? `I want to see how "${defaultTool}" can work for my business.` : ''
+      );
+      const [submitted, setSubmitted] = useState(false);
+      const [error, setError] = useState('');
+
+      useEffect(() => {
+        if (defaultTool) {
+          setMessage(`I want to see how "${defaultTool}" can work for my business.`);
+        }
+      }, [defaultTool]);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!name.trim() || !phone.trim()) {
+          setError('Please enter your name and WhatsApp number.');
+          return;
+        }
+        setError('');
+        trackEvent('form_submit', { bizType, defaultTool: defaultTool || 'general' });
+        trackEvent('whatsapp_click', { source: 'form_direct_submit' });
+
+        const formattedMsg = [
+          '*New Saarrthi Website Enquiry*',
+          `Name: ${name.trim()}`,
+          `Business Type: ${bizType}`,
+          `WhatsApp: ${phone.trim()}`,
+          defaultTool ? `Tool Interest: ${defaultTool}` : null,
+          message.trim() ? `Requirement: ${message.trim()}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        const waUrl = `https://wa.me/919810974035?text=${encodeURIComponent(formattedMsg)}`;
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+        setSubmitted(true);
+      };
+
+      const labelClass = dark ? 'text-surface/80' : 'text-muted';
+      const inputClass = dark
+        ? 'w-full bg-surface text-ink border border-hairline rounded px-3.5 py-2.5 text-base'
+        : 'w-full bg-surface text-ink border border-hairline rounded px-3.5 py-2.5 text-base';
+
+      if (submitted) {
+        const formattedMsg = [
+          '*New Saarrthi Website Enquiry*',
+          `Name: ${name.trim()}`,
+          `Business Type: ${bizType}`,
+          `WhatsApp: ${phone.trim()}`,
+          defaultTool ? `Tool Interest: ${defaultTool}` : null,
+          message.trim() ? `Requirement: ${message.trim()}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n');
+        const waText = encodeURIComponent(formattedMsg);
+        return (
+          <div className={`border rounded p-6 sm:p-8 ${dark ? 'border-surface/25 bg-forest text-surface' : 'border-hairline bg-surface text-ink'}`}>
+            <div className="font-mono text-xs uppercase tracking-wider text-saffron">
+              MESSAGE RECEIVED
+            </div>
+            <h3 className="font-serif text-2xl mt-2">
+              Thank you, {name}. We will reply within 24 hours.
+            </h3>
+            <p className={`mt-2 text-base ${dark ? 'text-surface/85' : 'text-muted'}`}>
+              Want a faster reply right now? Send this same note directly on WhatsApp or pick a time on our calendar.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-4">
+              <a
+                href={`https://wa.me/919810974035?text=${waText}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent('whatsapp_click', { source: 'form_success' })}
+                className={`inline-block font-medium px-5 py-2.5 rounded ${
+                  dark ? 'bg-surface text-forest' : 'bg-forest text-surface'
+                }`}
+              >
+                Send on WhatsApp now
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitted(false);
+                  setName('');
+                  setPhone('');
+                }}
+                className={`underline text-sm ${dark ? 'text-surface/80' : 'text-muted'}`}
+              >
+                Send another note
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div>
+          {title && (
+            <h2 className={`font-serif text-3xl sm:text-4xl font-normal leading-tight ${dark ? 'text-surface' : 'text-ink'}`}>
+              {title}
+            </h2>
+          )}
+          <form onSubmit={handleSubmit} className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={`block font-mono text-xs uppercase tracking-wider mb-1.5 ${labelClass}`}>
+                Your Name *
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Rajesh Gupta"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className={`block font-mono text-xs uppercase tracking-wider mb-1.5 ${labelClass}`}>
+                Business Type
+              </label>
+              <select
+                value={bizType}
+                onChange={(e) => setBizType(e.target.value)}
+                className={inputClass}
+              >
+                <option>Trader / Wholesaler</option>
+                <option>Broker / Commission Agent</option>
+                <option>Rice / Dal / Flour Mill Owner</option>
+                <option>Small Manufacturer / Workshop</option>
+                <option>Retail Shop / Restaurant</option>
+                <option>Distributor / Agency</option>
+                <option>Other Business</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className={`block font-mono text-xs uppercase tracking-wider mb-1.5 ${labelClass}`}>
+                WhatsApp Number *
+              </label>
+              <input
+                type="tel"
+                placeholder="e.g. +91 98109 74035"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className={`block font-mono text-xs uppercase tracking-wider mb-1.5 ${labelClass}`}>
+                What work is stuck on WhatsApp or Excel right now
+              </label>
+              <textarea
+                rows="3"
+                placeholder="Tell us in 2 lines. Example: We send 40 rate slips on WhatsApp daily and lose track of pending payments."
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            {error && (
+              <div className="sm:col-span-2 font-mono text-xs text-saffron">
+                {error}
+              </div>
+            )}
+
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-5 pt-1">
+              <button
+                type="submit"
+                className={`font-medium px-6 py-3 rounded transition-opacity hover:opacity-90 ${
+                  dark ? 'bg-surface text-forest' : 'bg-forest text-surface'
+                }`}
+              >
+                Send details
+              </button>
+
+              <a
+                href="https://calendly.com/therishabhsh/30min"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent('book_call_click', { source: 'form_footer' })}
+                className={`underline underline-offset-4 ${dark ? 'text-surface' : 'text-forest'}`}
+              >
+                Book an Intro Call
+              </a>
+
+              <a
+                href="https://wa.me/919810974035"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent('whatsapp_click', { source: 'form_footer' })}
+                className={`underline underline-offset-4 ${dark ? 'text-surface' : 'text-forest'}`}
+              >
+                Message on WhatsApp
+              </a>
+            </div>
+          </form>
+          <p className={`mt-4 font-mono text-xs ${dark ? 'text-surface/75' : 'text-muted'}`}>
+            We reply within 24 hours.
+          </p>
+        </div>
+      );
+    };
+
+    // =========================================================================
+    // 5. HEADER & MOBILE NAVIGATION + STICKY MOBILE WHATSAPP BAR
+    // =========================================================================
+    const Header = ({ currentRoute, navigate }) => {
+      const [menuOpen, setMenuOpen] = useState(false);
+
+      const handleNav = (path) => {
+        setMenuOpen(false);
+        navigate(path);
+      };
+
+      const isActive = (path) => {
+        if (path === '/solutions') {
+          return currentRoute === '/solutions' || currentRoute.startsWith('/solutions/');
+        }
+        return currentRoute === path;
+      };
+
+      return (
+        <>
+          <header className="sticky top-0 z-40 bg-paper border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+              {/* Wordmark */}
+              <a
+                href="#/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleNav('/');
+                }}
+                className="font-serif text-2xl sm:text-[26px] font-semibold tracking-tight text-ink"
+              >
+                Saarrthi<span className="text-saffron">.</span>
+              </a>
+
+              {/* Desktop Navigation */}
+              <nav className="hidden md:flex items-center gap-7 text-[16px]">
+                <a
+                  href="#/solutions"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNav('/solutions');
+                  }}
+                  className={`hover:underline underline-offset-4 ${
+                    isActive('/solutions') ? 'text-forest font-semibold underline' : 'text-ink'
+                  }`}
+                >
+                  Solutions
+                </a>
+                <a
+                  href="https://ordergo.edgeone.dev/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('solution_view', { slug: 'ordergo-external' })}
+                  className="text-ink hover:underline underline-offset-4"
+                >
+                  OrderGo
+                </a>
+                <a
+                  href="#/work"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNav('/work');
+                  }}
+                  className={`hover:underline underline-offset-4 ${
+                    isActive('/work') ? 'text-forest font-semibold underline' : 'text-ink'
+                  }`}
+                >
+                  Work
+                </a>
+                <a
+                  href="#/about"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNav('/about');
+                  }}
+                  className={`hover:underline underline-offset-4 ${
+                    isActive('/about') ? 'text-forest font-semibold underline' : 'text-ink'
+                  }`}
+                >
+                  About
+                </a>
+                <a
+                  href="https://calendly.com/therishabhsh/30min"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('book_call_click', { source: 'header_desktop' })}
+                  className="bg-forest text-surface px-4 py-2 rounded text-[15px] font-medium hover:opacity-95"
+                >
+                  Book an Intro Call
+                </a>
+              </nav>
+
+              {/* Mobile Menu Trigger */}
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                className="md:hidden font-mono text-xs uppercase tracking-wider border border-hairline bg-surface px-3 py-2 rounded text-ink"
+              >
+                Menu
+              </button>
+            </div>
+          </header>
+
+          {/* Full-Screen Mobile Menu */}
+          {menuOpen && (
+            <div className="fixed inset-0 z-50 bg-paper flex flex-col justify-between p-6">
+              <div>
+                <div className="flex items-center justify-between pb-4 border-b border-hairline">
+                  <span className="font-serif text-2xl font-semibold text-ink">
+                    Saarrthi<span className="text-saffron">.</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(false)}
+                    className="font-mono text-xs uppercase tracking-wider border border-hairline bg-surface px-3 py-2 rounded"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="mt-8 flex flex-col divide-y divide-hairline border-b border-hairline">
+                  <button
+                    type="button"
+                    onClick={() => handleNav('/')}
+                    className="py-4 text-left font-serif text-2xl text-ink"
+                  >
+                    Home
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('/solutions')}
+                    className="py-4 text-left font-serif text-2xl text-ink"
+                  >
+                    Solutions (12 tools)
+                  </button>
+                  <a
+                    href="https://ordergo.edgeone.dev/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-4 text-left font-serif text-2xl text-ink"
+                  >
+                    OrderGo (Live product)
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('/work')}
+                    className="py-4 text-left font-serif text-2xl text-ink"
+                  >
+                    Work
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('/about')}
+                    className="py-4 text-left font-serif text-2xl text-ink"
+                  >
+                    About & Contact
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-3 pb-14">
+                <a
+                  href="https://calendly.com/therishabhsh/30min"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('book_call_click', { source: 'mobile_menu' })}
+                  className="block w-full text-center bg-forest text-surface py-3.5 rounded font-medium"
+                >
+                  Book an Intro call
+                </a>
+                <a
+                  href="https://wa.me/919810974035"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('whatsapp_click', { source: 'mobile_menu' })}
+                  className="block w-full text-center border border-forest text-forest bg-surface py-3.5 rounded font-medium"
+                >
+                  WhatsApp +91 9810974035
+                </a>
+              </div>
+            </div>
+          )}
+
+          {/* Mobile Sticky Bottom WhatsApp Bar */}
+          <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-forest text-surface border-t border-hairline px-4 py-2.5 flex items-center justify-between">
+            <span className="font-mono text-xs">Need a quick answer on WhatsApp</span>
+            <a
+              href="https://wa.me/919810974035"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent('whatsapp_click', { source: 'mobile_sticky_bar' })}
+              className="bg-surface text-forest font-mono text-xs font-semibold px-3 py-1.5 rounded"
+            >
+              WhatsApp Us
+            </a>
+          </div>
+        </>
+      );
+    };
+
+    // =========================================================================
+    // 6. FOOTER
+    // =========================================================================
+    const Footer = ({ navigate }) => {
+      return (
+        <footer className="border-t border-hairline bg-paper pb-20 md:pb-12">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            <div>
+              <div className="font-serif text-xl font-semibold text-ink">
+                Saarrthi<span className="text-saffron">.</span>
+              </div>
+              <p className="text-sm text-muted mt-1">
+                Custom software and daily operations tools for Indian businesses. New Delhi.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6 text-sm">
+              <button
+                type="button"
+                onClick={() => navigate('/solutions')}
+                className="text-ink hover:underline underline-offset-4"
+              >
+                Solutions
+              </button>
+              <a
+                href="https://ordergo.edgeone.dev/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-ink hover:underline underline-offset-4"
+              >
+                OrderGo
+              </a>
+              <button
+                type="button"
+                onClick={() => navigate('/work')}
+                className="text-ink hover:underline underline-offset-4"
+              >
+                Work
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/about')}
+                className="text-ink hover:underline underline-offset-4"
+              >
+                About
+              </button>
+              <a
+                href="https://wa.me/919810974035"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent('whatsapp_click', { source: 'footer' })}
+                className="font-mono text-xs text-forest underline underline-offset-4"
+              >
+                +91 9810974035
+              </a>
+            </div>
+          </div>
+        </footer>
+      );
+    };
+
+    // =========================================================================
+    // 7. PAGE 1: HOME (/)
+    // =========================================================================
+    const HomePage = ({ navigate }) => {
+      const [activeCategory, setActiveCategory] = useState('all');
+
+      const filteredTools = useMemo(() => {
+        if (activeCategory === 'all') return TOOLS_DATA;
+        return TOOLS_DATA.filter((tool) => tool.categoryKey === activeCategory);
+      }, [activeCategory]);
+
+      return (
+        <div>
+          {/* 1. HERO SECTION */}
+          <section className="border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+                {/* Left 6 cols */}
+                <div className="lg:col-span-6">
+                  <h1 className="font-serif text-4xl sm:text-[46px] font-normal leading-[1.12] tracking-tight text-ink">
+                    Custom Softwares for Businesses that run on WhatsApp, Excel & Memory.
+                  </h1>
+                  <p className="mt-5 text-[17px] text-muted leading-relaxed">
+                    Saarrthi builds simple tools that your staff can actually use. Order desks, ERPs, trackers and portals, ready in 2-3 weeks.
+                  </p>
+                  <div className="mt-7 flex flex-wrap items-center gap-6">
+                    <a
+                      href="https://calendly.com/therishabhsh/30min"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => trackEvent('book_call_click', { source: 'hero_primary' })}
+                      className="bg-forest text-surface px-6 py-3.5 rounded font-medium hover:opacity-95"
+                    >
+                      Book an Intro call
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/work')}
+                      className="text-ink font-medium underline underline-offset-4 hover:text-forest"
+                    >
+                      See what we built
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right 6 cols: Coded HTML/CSS UI Illustration */}
+                <div className="lg:col-span-6">
+                  <ToolUIPreview type="rice-mill" />
+                </div>
+              </div>
+            </div>
+
+            {/* Strip below hero */}
+            <div className="border-t border-hairline bg-surface">
+              <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5">
+                <p className="font-mono text-xs sm:text-[13px] text-muted">
+                  Custom solutions for traders, brokers, processors, & retailers.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* 2. WHERE IT HURTS (5 NUMBERED ROWS) */}
+          <section className="border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div className="lg:col-span-4">
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                    The Pain Points
+                  </div>
+                  <h2 className="font-serif text-3xl sm:text-4xl font-normal mt-2 leading-tight">
+                    Five daily problems we solve.
+                  </h2>
+                  <p className="mt-3 text-muted">
+                    You do not need multiple expensive softwares. You need one system that kills daily confusion.
+                  </p>
+                </div>
+
+                <div className="lg:col-span-8 divide-y divide-hairline border-t border-b border-hairline">
+                  {PROBLEM_AREAS.map((area) => (
+                    <a
+                      key={area.id}
+                      href="#/solutions"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate('/solutions');
+                      }}
+                      className="block py-5 group hover:bg-surface px-3 -mx-3 transition-colors"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                        <div className="flex items-baseline gap-4">
+                          <span className="font-mono text-sm font-semibold text-saffron">
+                            {area.id}
+                          </span>
+                          <h3 className="font-serif text-xl sm:text-2xl text-ink group-hover:underline underline-offset-4">
+                            {area.title}
+                          </h3>
+                        </div>
+                        <span className="font-mono text-xs text-forest underline underline-offset-4 shrink-0">
+                          See tools
+                        </span>
+                      </div>
+                      <p className="mt-1.5 sm:pl-9 text-muted text-[16px]">
+                        {area.summary}
+                      </p>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. SELECTED WORK (3 BLOCKS, ALTERNATING LAYOUT) */}
+          <section className="border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-hairline">
+                <div>
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                    Portfolio Results
+                  </div>
+                  <h2 className="font-serif text-3xl sm:text-4xl font-normal mt-2">
+                    Custom tools built for Indian floors and mandis.
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/work')}
+                  className="text-forest font-medium underline underline-offset-4 self-start sm:self-auto"
+                >
+                  Read full before & after breakdown
+                </button>
+              </div>
+
+              <div className="divide-y divide-hairline">
+                {FEATURED_WORK.map((item, idx) => {
+                  const isReversed = idx === 1;
+                  return (
+                    <div key={item.id} className="py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                      {/* Text Column */}
+                      <div className={`lg:col-span-5 ${isReversed ? 'lg:order-2' : 'lg:order-1'}`}>
+                        <div className="font-mono text-xs text-saffron uppercase tracking-wider">
+                          {item.tag}
+                        </div>
+                        <h3 className="font-serif text-2xl sm:text-3xl font-normal mt-2">
+                          {item.title}
+                        </h3>
+
+                        <div className="mt-4 space-y-3 text-[16px]">
+                          <div>
+                            <span className="font-mono text-xs uppercase text-muted block">
+                              THE PROBLEM
+                            </span>
+                            <p className="text-ink mt-0.5">{item.problem}</p>
+                          </div>
+                          <div>
+                            <span className="font-mono text-xs uppercase text-muted block">
+                              WHAT WE BUILT
+                            </span>
+                            <p className="text-ink mt-0.5">{item.built}</p>
+                          </div>
+                        </div>
+
+                        <div className="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3">
+                          <span className="font-mono text-xs bg-surface border border-hairline px-2.5 py-1 text-forest">
+                            {item.metric}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              trackEvent('solution_view', { slug: item.slug, source: 'selected_work' });
+                              navigate(`/solutions/${item.slug}`);
+                            }}
+                            className="text-sm font-medium text-ink underline underline-offset-4 hover:text-forest"
+                          >
+                            View tool details
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* UI Illustration Column */}
+                      <div className={`lg:col-span-7 ${isReversed ? 'lg:order-1' : 'lg:order-2'}`}>
+                        <ToolUIPreview type={item.uiType} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 4. ORDERGO BAND (FULL-WIDTH #0F3D2E FOREST BACKGROUND) */}
+          <section className="bg-forest text-surface border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+              <div className="max-w-2xl">
+                <div className="font-mono text-xs uppercase tracking-wider text-saffron">
+                  LIVE PRODUCT / ORDERGO
+                </div>
+                <p className="font-serif text-2xl sm:text-3xl font-normal leading-snug mt-2 text-surface">
+                  Our first product. OrderGo helps brokers write and send WhatsApp order confirmations in two taps, and keeps a record of every deal.
+                </p>
+              </div>
+              <div className="shrink-0">
+                <a
+                  href="https://ordergo.edgeone.dev/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('solution_view', { slug: 'ordergo-band' })}
+                  className="inline-block bg-surface text-forest font-medium px-6 py-3.5 rounded hover:opacity-95"
+                >
+                  Visit OrderGo
+                </a>
+              </div>
+            </div>
+          </section>
+
+          {/* 5. 12 TOOLS WE HAVE BUILT BEFORE */}
+          <section className="border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
+              <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                PROVEN BUILDING BLOCKS
+              </div>
+              <h2 className="font-serif text-3xl sm:text-4xl font-normal mt-2">
+                Tools we have built before.
+              </h2>
+              <p className="mt-2 text-muted max-w-2xl">
+                Click any tool below to see what it replaces, how it works on your phone and what other businesses use it.
+              </p>
+
+              {/* Plain Text Filter Tabs with Saffron Underline (No Pills) */}
+              <div className="mt-7 pb-3 border-b border-hairline flex flex-wrap items-center gap-x-6 gap-y-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveCategory('all')}
+                  className={`pb-1.5 text-sm font-medium transition-colors ${
+                    activeCategory === 'all'
+                      ? 'text-ink border-b-2 border-saffron'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  All 12 tools
+                </button>
+                {PROBLEM_AREAS.map((area) => (
+                  <button
+                    key={area.key}
+                    type="button"
+                    onClick={() => setActiveCategory(area.key)}
+                    className={`pb-1.5 text-sm font-medium transition-colors ${
+                      activeCategory === area.key
+                        ? 'text-ink border-b-2 border-saffron'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {area.id} {area.title}
+                  </button>
+                ))}
+              </div>
+
+              {/* Clean Ledger List of Tools */}
+              <div className="divide-y divide-hairline border-b border-hairline">
+                {filteredTools.map((tool, index) => (
+                  <a
+                    key={tool.slug}
+                    href={`#/solutions/${tool.slug}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      trackEvent('solution_view', { slug: tool.slug, source: 'home_12_tools' });
+                      navigate(`/solutions/${tool.slug}`);
+                    }}
+                    className="py-4 px-3 -mx-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-surface group transition-colors"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
+                      <span className="font-mono text-xs text-saffron">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span className="font-serif text-xl text-ink group-hover:underline underline-offset-4">
+                        {tool.name}
+                      </span>
+                      <span className="text-sm text-muted">
+                        {tool.shortDesc}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs text-forest underline underline-offset-4 shrink-0">
+                      Open page
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 6. HOW WE WORK (4 SHORT STEPS) */}
+          <section className="border-b border-hairline bg-surface">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
+              <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                HOW WE WORK
+              </div>
+              <h2 className="font-serif text-3xl sm:text-4xl font-normal mt-2">
+                From first call to live floor use in three weeks.
+              </h2>
+
+              <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-hairline bg-paper divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+                <div className="p-6">
+                  <div className="flex items-center justify-between font-mono text-xs">
+                    <span className="text-saffron font-semibold">01</span>
+                    <span className="text-muted">DAY 1</span>
+                  </div>
+                  <h3 className="font-serif text-xl mt-3">Introduction call</h3>
+                  <p className="mt-2 text-sm text-muted">
+                    You show us your current way of working, bottlenecks, constraints, and softwares/apps used.
+                  </p>
+                </div>
+
+                <div className="p-6">
+                  <div className="flex items-center justify-between font-mono text-xs">
+                    <span className="text-saffron font-semibold">02</span>
+                    <span className="text-muted">DAYS 3-10</span>
+                  </div>
+                  <h3 className="font-serif text-xl mt-3">Working dummy for testing</h3>
+                  <p className="mt-2 text-sm text-muted">
+                    We send a demo you can use on your own phone. You tell us what features to add or remove.
+                  </p>
+                </div>
+
+                <div className="p-6">
+                  <div className="flex items-center justify-between font-mono text-xs">
+                    <span className="text-saffron font-semibold">03</span>
+                    <span className="text-muted">WEEKS 2-3</span>
+                  </div>
+                  <h3 className="font-serif text-xl mt-3">Go live with your data</h3>
+                  <p className="mt-2 text-sm text-muted">
+                    We load your real party names, item rates and opening stock, and train your staff in Hindi or English.
+                  </p>
+                </div>
+
+                <div className="p-6">
+                  <div className="flex items-center justify-between font-mono text-xs">
+                    <span className="text-saffron font-semibold">04</span>
+                    <span className="text-muted">ONGOING</span>
+                  </div>
+                  <h3 className="font-serif text-xl mt-3">WhatsApp support</h3>
+                  <p className="mt-2 text-sm text-muted">
+                    Need a new column or a report tweak next month? Message us on WhatsApp and we fix it fast.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 7. FOUNDER NOTE (CLEAN TYPOGRAPHIC LAYOUT) */}
+          <section className="border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <div className="lg:col-span-4">
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                    FOUNDER's Message
+                  </div>
+                  <h2 className="font-serif text-3xl font-normal mt-2">
+                    Built by someone who has worked with brokers, traders and mills.
+                  </h2>
+                </div>
+
+                <div className="lg:col-span-8 bg-surface border border-hairline p-6 sm:p-8 rounded">
+                  <div className="flex flex-col sm:flex-row gap-6 items-start">
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 border border-hairline bg-paper rounded overflow-hidden">
+                      <img
+                        src="./rishabh.jpeg"
+                        alt="Rishabh Sharma — Founder, Saarrthi"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = 'https://placehold.co/320x320/F5F2EA/101714?text=Rishabh+Sharma';
+                        }}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-[17px] text-ink leading-relaxed">
+                        Saarrthi is founded by Rishabh Sharma. Before starting Saarrthi, Rishabh was an Entrepreneur-in-Residence at Poshn, where he grew agri-commodity trade-finance business to INR 330 Cr+ with an 8-person team. Working daily with grain millers, brokers and traders showed him why most expensive softwares fail: they are built for clerks in corporates, not for busy Indian MSME business owners checking status on a phone while coordinating truck dispatches.
+                      </p>
+                      <div className="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center gap-6 font-mono text-xs">
+                        <a
+                          href="https://www.linkedin.com/in/therishabhsh/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-forest underline underline-offset-4"
+                        >
+                          LinkedIn
+                        </a>
+                        <a
+                          href="mailto:rishabh@saarrthi.in"
+                          className="text-forest underline underline-offset-4"
+                        >
+                          rishabh@saarrthi.in
+                        </a>
+                        <a
+                          href="https://wa.me/919810974035"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => trackEvent('whatsapp_click', { source: 'founder_note' })}
+                          className="text-ink underline underline-offset-4"
+                        >
+                          WhatsApp: +91 9810974035
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 8. CLOSING FORM ON FOREST BACKGROUND */}
+          <section className="bg-forest text-surface">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
+              <EnquiryForm dark={true} />
+            </div>
+          </section>
+        </div>
+      );
+    };
+
+    // =========================================================================
+    // 8. PAGE 2A: SOLUTIONS OVERVIEW (/solutions)
+    // =========================================================================
+    const SolutionsPage = ({ navigate }) => {
+      return (
+        <div>
+          <section className="border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-14">
+              <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                SOLUTIONS DIRECTORY
+              </div>
+              <h1 className="font-serif text-4xl sm:text-5xl font-normal mt-2 max-w-3xl leading-tight">
+                12 simple tools grouped by the daily problem they solve.
+              </h1>
+              <p className="mt-4 text-muted max-w-2xl">
+                Every tool below is built to your exact party rules, units and Hindi or English labels. Pick the problem closest to your shop, mill or office.
+              </p>
+            </div>
+          </section>
+
+          <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-14">
+            {PROBLEM_AREAS.map((area) => {
+              const toolsInGroup = TOOLS_DATA.filter((t) => t.categoryKey === area.key);
+              return (
+                <div key={area.id} className="border-t border-hairline pt-8">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <div className="lg:col-span-4">
+                      <span className="font-mono text-sm font-semibold text-saffron">
+                        {area.id}
+                      </span>
+                      <h2 className="font-serif text-2xl sm:text-3xl font-normal mt-1">
+                        {area.title}
+                      </h2>
+                      <p className="mt-2 text-sm text-muted">
+                        {area.summary}
+                      </p>
+                    </div>
+
+                    <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {toolsInGroup.map((tool) => (
+                        <div
+                          key={tool.slug}
+                          className="bg-surface border border-hairline rounded p-5 flex flex-col justify-between"
+                        >
+                          <div>
+                            <h3 className="font-serif text-xl font-medium text-ink">
+                              {tool.name}
+                            </h3>
+                            <p className="mt-2 text-sm text-muted">
+                              {tool.shortDesc}
+                            </p>
+                          </div>
+                          <div className="mt-5 pt-3 border-t border-hairline flex items-center justify-between">
+                            <span className="font-mono text-[11px] text-muted">
+                              READY IN 2-3 WEEKS
+                            </span>
+                            <a
+                              href={`#/solutions/${tool.slug}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                trackEvent('solution_view', { slug: tool.slug, source: 'solutions_directory' });
+                                navigate(`/solutions/${tool.slug}`);
+                              }}
+                              className="font-mono text-xs text-forest font-semibold underline underline-offset-4"
+                            >
+                              See details
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        </div>
+      );
+    };
+
+    // =========================================================================
+    // 9. PAGE 2B: SOLUTION DETAIL (/solutions/[slug])
+    // =========================================================================
+    const SolutionDetailPage = ({ slug, navigate }) => {
+      const tool = TOOLS_DATA.find((t) => t.slug === slug) || TOOLS_DATA[0];
+
+      useEffect(() => {
+        trackEvent('solution_view', { slug: tool.slug, source: 'detail_page_load' });
+      }, [tool.slug]);
+
+      return (
+        <div>
+          {/* Top Breadcrumb + Headline */}
+          <section className="border-b border-hairline">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
+                <button
+                  type="button"
+                  onClick={() => navigate('/solutions')}
+                  className="underline underline-offset-4 hover:text-ink"
+                >
+                  All 12 solutions
+                </button>
+                <span>/</span>
+                <span className="text-saffron">{tool.name}</span>
+              </div>
+
+              <h1 className="font-serif text-3xl sm:text-5xl font-normal mt-4 leading-tight text-ink">
+                {tool.headline}
+              </h1>
+              <p className="mt-3 text-muted max-w-2xl">
+                {tool.shortDesc}
+              </p>
+            </div>
+          </section>
+
+          {/* 2. Before (WhatsApp & Excel) vs After (With this tool) in 2 columns */}
+          <section className="border-b border-hairline">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+              <div className="grid grid-cols-1 md:grid-cols-2 border border-hairline bg-surface divide-y md:divide-y-0 md:divide-x divide-hairline">
+                {/* Before Column */}
+                <div className="p-6 sm:p-8">
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                    BEFORE (WHATSAPP & EXCEL)
+                  </div>
+                  <ul className="mt-4 space-y-3.5 text-[16px] text-ink">
+                    {tool.before.map((point, idx) => (
+                      <li key={idx} className="flex items-start gap-3">
+                        <span className="font-mono text-xs text-saffron mt-1">0{idx + 1}</span>
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* After Column */}
+                <div className="p-6 sm:p-8 bg-paper">
+                  <div className="font-mono text-xs uppercase tracking-wider text-forest font-semibold">
+                    AFTER (WITH THIS TOOL)
+                  </div>
+                  <ul className="mt-4 space-y-3.5 text-[16px] text-ink">
+                    {tool.after.map((point, idx) => (
+                      <li key={idx} className="flex items-start gap-3">
+                        <span className="font-mono text-xs text-forest font-semibold mt-1">0{idx + 1}</span>
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. 3 Things It Does + Matching Coded UI Illustration */}
+          <section className="border-b border-hairline">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <div className="lg:col-span-5">
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                    HOW IT WORKS DAILY
+                  </div>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-normal mt-2">
+                    3 things it does for your team.
+                  </h2>
+                  <div className="mt-5 divide-y divide-hairline border-t border-b border-hairline">
+                    {tool.threeThings.map((item, idx) => (
+                      <div key={idx} className="py-3.5 flex items-start gap-3">
+                        <span className="font-mono text-xs font-semibold text-saffron mt-1">
+                          0{idx + 1}
+                        </span>
+                        <p className="text-[16px] text-ink">{item}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7">
+                  <ToolUIPreview type={tool.uiType} />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Also works for (3 other Indian business types) */}
+          <section className="border-b border-hairline bg-surface">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+              <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                ALSO WORKS FOR
+              </div>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 border border-hairline bg-paper divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+                {tool.alsoWorksFor.map((biz, idx) => (
+                  <div key={idx} className="p-4">
+                    <span className="font-mono text-xs text-saffron">0{idx + 1}</span>
+                    <div className="font-serif text-xl text-ink mt-1">{biz}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 5. Short form: "Get this for your business" */}
+          <section className="bg-forest text-surface">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-14">
+              <EnquiryForm
+                dark={true}
+                defaultTool={tool.name}
+                title="Get this for your business."
+              />
+            </div>
+          </section>
+        </div>
+      );
+    };
+
+    // =========================================================================
+    // 10. PAGE 3A: WORK (/work)
+    // =========================================================================
+    const WorkPage = ({ navigate }) => {
+      return (
+        <div>
+          <section className="border-b border-hairline">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-14">
+              <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                CASE STUDIES / BEFORE & AFTER
+              </div>
+              <h1 className="font-serif text-4xl sm:text-5xl font-normal mt-2 max-w-3xl leading-tight">
+                How Indian owners replaced scattered registers and WhatsApp chats.
+              </h1>
+              <p className="mt-4 text-muted max-w-2xl">
+                Every build below started with an Intro phone call and went live with real staff in under three weeks.
+              </p>
+            </div>
+          </section>
+
+          <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 divide-y divide-hairline">
+            {FEATURED_WORK.map((work) => (
+              <div key={work.id} className="py-12 first:pt-2">
+                <div className="font-mono text-xs text-saffron uppercase tracking-wider">
+                  {work.tag}
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-4 mt-2">
+                  <h2 className="font-serif text-3xl sm:text-4xl font-normal">
+                    {work.title}
+                  </h2>
+                  <span className="font-mono text-xs bg-surface border border-hairline px-3 py-1 text-forest">
+                    {work.metric}
+                  </span>
+                </div>
+
+                {/* Before / After Grid */}
+                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 border border-hairline bg-surface divide-y md:divide-y-0 md:divide-x divide-hairline">
+                  <div className="p-6">
+                    <div className="font-mono text-xs uppercase text-muted">BEFORE</div>
+                    <p className="mt-2 text-ink text-[16px]">{work.beforeDetail}</p>
+                  </div>
+                  <div className="p-6 bg-paper">
+                    <div className="font-mono text-xs uppercase text-forest font-semibold">AFTER</div>
+                    <p className="mt-2 text-ink text-[16px]">{work.afterDetail}</p>
+                  </div>
+                </div>
+
+                {/* Screen Preview */}
+                <div className="mt-6">
+                  <ToolUIPreview type={work.uiType} />
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center gap-6">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/solutions/${work.slug}`)}
+                    className="bg-forest text-surface px-5 py-2.5 rounded text-sm font-medium"
+                  >
+                    See tool breakdown
+                  </button>
+                  <a
+                    href="https://wa.me/919810974035"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => trackEvent('book_call_click', { source: 'work_page' })}
+                    className="text-forest underline underline-offset-4 text-sm font-medium"
+                  >
+                    Discuss a similar setup for your business
+                  </a>
+                </div>
+              </div>
+            ))}
+          </section>
+        </div>
+      );
+    };
+
+    // =========================================================================
+    // 11. PAGE 3B: ABOUT & CONTACT (/about)
+    // =========================================================================
+    const AboutPage = () => {
+      return (
+        <div>
+          <section className="border-b border-hairline">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+              <div className="font-mono text-xs uppercase tracking-wider text-saffron">
+                ABOUT SAARRTHI
+              </div>
+              <h1 className="font-serif text-4xl sm:text-5xl font-normal mt-2 leading-tight">
+                Saarrthi means charioteer, the one who steers.
+              </h1>
+              <p className="mt-5 text-[17px] text-ink max-w-3xl leading-relaxed">
+                In Indian business, the owner is the one steering the whole operation: buying raw material, checking quality, talking to brokers and chasing pending payments. We build simple software tools that sit quietly beside you and keep every number in line, so you do not have to carry the entire business in your head.
+              </p>
+            </div>
+          </section>
+
+          {/* Founder & Direct Contact */}
+          <section className="border-b border-hairline bg-surface">
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-12 gap-8">
+              <div className="md:col-span-7">
+                <div className="flex flex-col sm:flex-row gap-6 items-start">
+                  <div className="w-28 h-28 sm:w-32 sm:h-32 shrink-0 border border-hairline bg-paper rounded overflow-hidden">
+                    <img
+                      src="./rishabh.jpeg"
+                      alt="Rishabh Sharma — Founder, Saarrthi"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = 'https://placehold.co/320x320/F5F2EA/101714?text=Rishabh+Sharma';
+                      }}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  <div>
+                    <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                      FOUNDER BACKGROUND
+                    </div>
+                    <h2 className="font-serif text-2xl sm:text-3xl font-normal mt-2">
+                      Rishabh Sharma
+                    </h2>
+                    <p className="mt-3 text-[16px] text-ink leading-relaxed">
+                      Before starting Saarrthi, Rishabh was an Entrepreneur-in-Residence (EIR) at Poshn, where he grew agri-commodity trade-finance business to INR 330 Cr+ with an 8-person team.
+                    </p>
+                    <p className="mt-3 text-[16px] text-muted leading-relaxed">
+                      Having worked directly with rice millers, mandi brokers, B2B distributors and retailers, he builds easy-to-use softwares which field staff and accountants adopt on day one.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="md:col-span-5 bg-paper border border-hairline p-6 rounded">
+                <div className="font-mono text-xs uppercase tracking-wider text-muted">
+                  DIRECT CONTACT
+                </div>
+                <div className="mt-4 space-y-3 text-[16px]">
+                  <div>
+                    <span className="font-mono text-xs text-muted block">WHATSAPP & PHONE</span>
+                    <a
+                      href="https://wa.me/919810974035"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => trackEvent('whatsapp_click', { source: 'about_contact_card' })}
+                      className="text-forest font-medium underline underline-offset-4"
+                    >
+                      +91 9810974035
+                    </a>
+                  </div>
+                  <div>
+                    <span className="font-mono text-xs text-muted block">EMAIL</span>
+                    <a
+                      href="mailto:rishabh@saarrthi.in"
+                      className="text-ink underline underline-offset-4"
+                    >
+                      rishabh@saarrthi.in
+                    </a>
+                  </div>
+                  <div>
+                    <span className="font-mono text-xs text-muted block">BOOK an Intro CALL</span>
+                    <a
+                      href="https://calendly.com/therishabhsh/30min"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => trackEvent('book_call_click', { source: 'about_contact_card' })}
+                      className="text-forest font-medium underline underline-offset-4"
+                    >
+                      calendly.com/therishabhsh/30min
+                    </a>
+                  </div>
+                  <div>
+                    <span className="font-mono text-xs text-muted block">BASE</span>
+                    <span className="text-ink">New Delhi, India</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Enquiry Form */}
+          <section className="max-w-4xl mx-auto px-4 sm:px-6 py-14">
+            <EnquiryForm dark={false} title="Send us a message." />
+          </section>
+        </div>
+      );
+    };
+
+    // =========================================================================
+    // 12. MAIN APP WITH HASH ROUTER
+    // =========================================================================
+    const App = () => {
+      const parseHash = () => {
+        const raw = window.location.hash.replace(/^#/, '');
+        return raw || '/';
+      };
+
+      const [route, setRoute] = useState(parseHash);
+
+      useEffect(() => {
+        const onHashChange = () => {
+          setRoute(parseHash());
+          window.scrollTo(0, 0);
+        };
+        window.addEventListener('hashchange', onHashChange);
+        return () => window.removeEventListener('hashchange', onHashChange);
+      }, []);
+
+      const navigate = (path) => {
+        window.location.hash = path;
+        setRoute(path);
+        window.scrollTo(0, 0);
+      };
+
+      const renderRoute = () => {
+        if (route === '/' || route === '') {
+          return <HomePage navigate={navigate} />;
+        }
+        if (route === '/solutions') {
+          return <SolutionsPage navigate={navigate} />;
+        }
+        if (route.startsWith('/solutions/')) {
+          const slug = route.replace('/solutions/', '');
+          return <SolutionDetailPage slug={slug} navigate={navigate} />;
+        }
+        if (route === '/work') {
+          return <WorkPage navigate={navigate} />;
+        }
+        if (route === '/about') {
+          return <AboutPage />;
+        }
+        return <HomePage navigate={navigate} />;
+      };
+
+      return (
+        <div className="min-h-screen flex flex-col bg-paper text-ink">
+          <Header currentRoute={route} navigate={navigate} />
+          <main className="flex-grow">
+            {renderRoute()}
+          </main>
+          <Footer navigate={navigate} />
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
